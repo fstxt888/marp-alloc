@@ -1,0 +1,45 @@
+name: marp-alloc
+
+on:
+  schedule:
+    - cron: "0 1 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "fetch_marp_alloc.py"
+      - "marp_alloc.json"
+      - ".github/workflows/marp-alloc.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: marp-alloc
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install deps
+        run: pip install numpy pandas scipy
+      - name: Generate marp_alloc.json
+        env:
+          MARP_OUT: marp_alloc.json
+        run: python fetch_marp_alloc.py
+      - name: Commit if changed
+        run: |
+          git config user.name "marp-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add marp_alloc.json
+          if git diff --cached --quiet; then
+            echo "no change"
+          else
+            git commit -m "marp: update $(date -u +%F)"
+            git push
+          fi
